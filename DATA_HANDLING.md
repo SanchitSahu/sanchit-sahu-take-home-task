@@ -8,7 +8,7 @@ This document records the agreed behavior for interpreting `data/service-usage.j
 - Apply corrections, exclusions, and calendar enrichment to a derived representation used by the dashboard and its metrics.
 - Keep the original record and effective record available for inspection. Never overwrite the original value with a corrected value.
 - Preserve source identity separately from effective date, service, and region so a correction cannot change which record an action targets. For this fixed input, a source revision identifier and original array index can identify a record; retain its original date/service/region for readability.
-- Record each correction and user action with its actor, time, reason, affected records, and before/after state. Parsing the same source again must not silently reset review decisions.
+- Keep correction details and user-action history in UI memory for the current page session only. Record user actions with actor **local operator**, time, reason, affected records, and before/after state. Filtering or reprocessing the same source within that session must not silently reset decisions; a page reload deliberately resets them.
 - Treat the current dataset as the only available evidence, not as an authoritative price list or service contract. In a real system, prefer documented pricing, service ownership, metric definitions, and approved reference data.
 
 ## Dataset-derived pricing reference
@@ -103,7 +103,7 @@ The rule list covers known inconsistency classes, not every possible future inco
 - **Monday, 2026-10-05:** `media-resize` has missing latency.
 - **Thursday, 2026-10-15:** `auth-api` has missing latency.
 - **Sunday, 2026-10-25:** the `ledger` record appears after some Monday, October 26 records. Derive its calendar information from October 25 and sort it accordingly.
-- **October 21–30:** search's worsening errors and latency are a reliability signal. Do not exclude them for being high, repair them toward earlier averages, or use the price tolerance as a latency/error threshold.
+- **October 21–30:** search's worsening errors and latency are a reliability signal. Make it visible through per-service daily trends, with records in date order and error rate and daily p95 shown together in the daily table. Do not exclude them for being high, repair them toward earlier averages, or use the price tolerance as a latency/error threshold. Automatic diagnoses and alerts are outside the current scope.
 
 After the accepted corrections and duplicate suppression, the default view has 240 contributing service/day records and complete eight-service coverage over 30 dates. Two latency observations remain unavailable. Pricing calibration still uses only the 238 reference records described above.
 
@@ -117,13 +117,15 @@ Each issue should expose the following information, as applicable:
 - Detection time and user-action times separately from the observation date. The source has daily observations, so an exact incident time is unknown.
 - Original values, effective values, affected fields, correction applied (if any), evidence, reference version, and limitations of the inference.
 - Metric impact and current eligibility, including what was excluded, which metrics lost coverage, and why. Show impacts in the current filter context and disclose broader action scope.
-- Independent correction state, review state, entry-exclusion state, and applicable date-exclusion state, plus action history.
+- Independent correction state, review state, entry-exclusion state, and applicable date-exclusion state, plus action history for the current page session only.
 
-The lead should be able to scan issues by date, severity, service, and review status, then open a detail view to inspect evidence and take action. Keep an issue visible in its relevant review history even when its records are excluded from metrics. Show source-level issues even when no record or date can be extracted.
+The lead should be able to scan issues by date, severity, service, and review status, then open a detail view to inspect evidence and take action. Keep an issue visible in the current session's review history even when its records are excluded from metrics. Show source-level issues even when no record or date can be extracted.
 
 Do not equate acknowledgement with validity, low severity with safe inclusion, or exclusion with resolution.
 
 ## Lead actions and state semantics
+
+All actions below affect UI memory only. References to recording actions or preserving history mean history within the current page session, not durable storage.
 
 | Action | Values and correction state | Metric behavior | Review behavior |
 | --- | --- | --- | --- |
@@ -138,7 +140,16 @@ For issues without a correction, offer acknowledgement of the issue rather than 
 
 Keep correction, review, and exclusion states separate so actions compose predictably. Date exclusions take precedence over entry inclusion; restoring a date cannot restore individually excluded entries. Undoing a correction while its date is excluded still leaves an unresolved hold when that date is restored. An exclusion from an issue affecting several records must identify the specific entry or date being excluded.
 
-Persist these decisions separately from the immutable input, with an auditable history. The storage technology and application implementation remain undecided; they must preserve these semantics.
+## Session lifecycle and read-only API
+
+- Deliver a locally run, single-reviewer application suitable for submission through a public repository. Record the reviewer as **local operator**; authenticated identities and shared review sessions are outside the current scope.
+- Keep the API read-only. It supplies source-derived records, initial correction and issue details, and pricing-reference information. It does not accept, store, or apply the lead's actions.
+- Hold acknowledgements, correction undo/reapply choices, unresolved holds caused by undo, explicit entry/date exclusions, and user-action history only in UI memory. Do not use an action journal, database, filesystem writes, browser storage, cookies, or URL state to persist these decisions.
+- Compute the displayed values, metric eligibility, coverage, and totals from the baseline plus the current UI decisions using tested data-handling functions. A lead action must not send a mutation request or change server-side state.
+- On initial load or page reload, derive the initial state from the unchanged source: apply the supported sign and service-label corrections, suppress the duplicate copy, report unresolved source problems, and mark corrections as awaiting acknowledgement. Start with no user-action history or user-applied exclusions. Reloading after an undo must therefore reapply the initial supported correction.
+- Preserve decisions while changing filters or reprocessing the same source during the current page session. A full page reload discards them; a newly opened page starts independently. Do not synchronize decisions between tabs.
+- Clearly tell the lead that actions apply only to the current page session and that reloading resets them. The session history supports inspection during that session; it is not a durable audit trail.
+- Keep source and rule identities stable so the same input produces the same baseline issues and corrections after reload. Rebuilding that baseline must not calibrate prices from UI-modified or excluded values.
 
 ## Calendar enrichment and filtering
 
@@ -166,4 +177,8 @@ Persist these decisions separately from the immutable input, with an auditable h
 
 When application code is authorized, verify the pricing-reference counts and medians, inclusive tolerance and rounding boundaries, both documented corrections, unchanged source records, duplicate suppression, missing latency, and chronological sorting. Include cases where a negative amount does not fit a price band and where identity evidence is ambiguous; these must report an issue without inventing a correction.
 
-Verify weekday/weekend derivation independently of machine timezone, every action's effect on metrics and review history, exclusions across all services, restoration with remaining holds, acknowledgement without validation bypass, and empty/partially covered selections. Also verify that filtering and repeated parsing do not recalibrate the price reference or lose the lead's decisions.
+Verify weekday/weekend derivation independently of machine timezone, every action's effect on metrics and session review history, exclusions across all services, restoration with remaining holds, acknowledgement without validation bypass, and empty/partially covered selections. Also verify that filtering and repeated parsing within the same page session do not recalibrate the price reference or lose the lead's decisions.
+
+Verify that a page reload clears every user decision and action-history entry, restores the source-derived initial corrections and duplicate suppression, removes user-applied exclusions and undo holds, and returns corrections to awaiting acknowledgement. Verify that a new page starts independently, no browser or server persistence is used for decisions, user actions make no mutation requests, and the API remains read-only.
+
+Verify that per-service daily error-rate and p95 trends expose search's October 21–30 deterioration, retain unavailable latency as missing rather than zero, and remain consistent with the active filters and exclusions. No automatic insight engine is required.
