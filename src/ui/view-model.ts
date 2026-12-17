@@ -1,5 +1,12 @@
 import { calculateMetrics } from '../domain/metrics.ts';
-import { SERVICES, type DataIssue, type Dataset, type MetricFilters } from '../domain/types.ts';
+import { EXPECTED_DATES, SERVICES, type DataIssue, type Dataset, type MetricFilters } from '../domain/types.ts';
+import { parseCalendarDay } from '../domain/calendar.ts';
+
+export function trendValues(rows: ReturnType<typeof calculateMetrics>['daily'], filters: MetricFilters, field: 'errorRate' | 'p95_ms') {
+  const dates = EXPECTED_DATES.filter((date) => !filters.days || filters.days === 'all'
+    || parseCalendarDay(date)!.isWeekend === (filters.days === 'weekends'));
+  return dates.map((date) => rows.find((row) => row.date === date)?.[field] ?? null);
+}
 
 export function issuesForFilters(issues: DataIssue[], filters: MetricFilters) {
   return issues.filter((issue) => {

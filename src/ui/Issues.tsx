@@ -1,9 +1,12 @@
 import { useState } from 'react';
 import type { DataIssue, Dataset, UsageRecord } from '../domain/types.ts';
 import { count, displayValue, humanize } from './format.ts';
+import type { ReviewController } from '../review/session.ts';
+import { ReviewActions } from './ReviewActions.tsx';
 
 export const reviewLabels = {
   'awaiting-acknowledgement': 'Awaiting review', unresolved: 'Unresolved', informational: 'Information',
+  acknowledged: 'Acknowledged',
 };
 
 const titles: Record<string, string> = {
@@ -41,6 +44,8 @@ function RecordComparison({ record }: { record: UsageRecord }) {
   const original = record.original !== null && typeof record.original === 'object' && !Array.isArray(record.original)
     ? record.original as Record<string, unknown> : {};
   function metricUse(field: string) {
+    if (record.review?.undoHold) return 'Held after undo';
+    if (record.review?.entryExcluded || record.review?.dateExcluded) return 'Excluded';
     if (record.duplicateOf) return 'Suppressed';
     if (!record.identityResolved) return 'Excluded';
     const eligible = field === 'requests' ? record.eligibility.requests
@@ -63,7 +68,7 @@ function RecordComparison({ record }: { record: UsageRecord }) {
   </div>;
 }
 
-function IssueDetail({ issue, dataset }: { issue: DataIssue; dataset: Dataset }) {
+function IssueDetail({ issue, dataset, review }: { issue: DataIssue; dataset: Dataset; review?: ReviewController }) {
   const records = dataset.records.filter((record) => issue.recordIds.includes(record.id));
   const detected = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(issue.detectedAt));
   return <div className="issue-detail">
@@ -75,17 +80,21 @@ function IssueDetail({ issue, dataset }: { issue: DataIssue; dataset: Dataset })
       <div><dt>Review status</dt><dd>{reviewLabels[issue.reviewState]}</dd></div>
     </dl>
     {issue.correction && <div className="correction-box">
-      <p className="eyebrow">Applied to the displayed data</p>
-      <p className="correction-values"><span>{displayValue(issue.correction.before, issue.correction.field)}</span><span aria-label="changed to">→</span><strong>{displayValue(issue.correction.after, issue.correction.field)}</strong></p>
+      <p className="eyebrow">{issue.correction.state === 'undone' ? 'Fix undone · original value restored' : 'Applied to the displayed data'}</p>
+      <p className="correction-values"><span>{displayValue(issue.correction.state === 'undone' ? issue.correction.after : issue.correction.before, issue.correction.field)}</span><span aria-label="changed to">→</span><strong>{displayValue(issue.correction.state === 'undone' ? issue.correction.before : issue.correction.after, issue.correction.field)}</strong></p>
       <p>{issue.correction.reason}</p>
     </div>}
-    <div className="impact-box"><h4>Effect on metrics</h4><p>{issue.metricImpact}</p></div>
+    <div className="impact-box"><h4>Detection / correction impact</h4><p>{issue.metricImpact}</p>
+      {records.some((record) => record.review?.entryExcluded || record.review?.dateExcluded || record.review?.undoHold) && <p className="action-warning">One or more affected entries are currently excluded or held. Their current metric use is shown in the comparisons below.</p>}
+    </div>
     {Object.keys(issue.evidence).length > 0 && <details className="evidence-details"><summary>Detection evidence and pricing comparison</summary><Evidence value={issue.evidence} /></details>}
     {records.map((record) => <RecordComparison key={record.id} record={record} />)}
+    {review && <ReviewActions issue={issue} controller={review} />}
+    {review?.session.history.some((event) => event.command.issueId === issue.id) && <p className="small section-note"><a href="#session-history">See this finding’s actions in session history</a></p>}
   </div>;
 }
 
-export function Issues({ issues, dataset }: { issues: DataIssue[]; dataset: Dataset }) {
+export function Issues({ issues, dataset, review: controller }: { issues: DataIssue[]; dataset: Dataset; review?: ReviewController }) {
   const [severity, setSeverity] = useState('all');
   const [review, setReview] = useState('all');
   const visible = issues.filter((issue) => (severity === 'all' || severity === issue.severity) && (review === 'all' || review === issue.reviewState));
@@ -99,11 +108,11 @@ export function Issues({ issues, dataset }: { issues: DataIssue[]; dataset: Data
     <div className="issue-list">
       {visible.length === 0 && <p className="empty-state">No findings match these filters.</p>}
       {visible.map((issue) => <details className="issue" key={issue.id}>
-        <summary><span className={`severity-dot ${issue.severity}`} aria-hidden="true" /><span className="issue-title"><strong>{titles[issue.rule] ?? humanize(issue.rule)}</strong><span className="small muted">{issue.calendar ? `${issue.calendar.dayName}, ${issue.calendar.date}` : 'Date unavailable'} · {issue.effectiveService ?? 'Source-wide'}</span></span>
+        <summary><span className={`severity-dot ${issue.severity}`} aria-hidden="true" /><span className="issue-title"><strong>{titles[issue.rule] ?? humanize(issue.rule)}{issue.correction?.state === 'undone' ? ' · fix undone' : ''}</strong><span className="small muted">{issue.calendar ? `${issue.calendar.dayName}, ${issue.calendar.date}` : 'Date unavailable'} · {issue.effectiveService ?? 'Source-wide'}</span></span>
           <span className={`badge ${issue.severity}`}>{issue.severity === 'info' ? 'Information' : humanize(issue.severity)}</span><span className="review-label">{reviewLabels[issue.reviewState]}</span><span className="chevron" aria-hidden="true">⌄</span></summary>
-        <IssueDetail issue={issue} dataset={dataset} />
+        <IssueDetail issue={issue} dataset={dataset} {...(controller ? { review: controller } : {})} />
       </details>)}
     </div>
-    <p className="small muted section-note">Read-only review. Applied adjustments affect displayed metrics; original source records are preserved.</p>
+    <p className="small muted section-note">{controller ? 'Review decisions and history apply to this page session and reset on reload.' : 'Read-only review.'} Applied adjustments affect displayed metrics; original source records are preserved.</p>
   </section>;
 }

@@ -191,6 +191,44 @@ dd { margin: 5px 0 0; font-size: 0.76rem; overflow-wrap: anywhere; }
 .loading-mark { display: block; height: 28px; width: 28px; border: 2px solid #dce7d4; border-top-color: var(--green); border-radius: 50%; margin-bottom: 24px; animation: spin 900ms linear infinite; }
 .primary-button { border: 0; border-radius: 5px; padding: 10px 16px; background: var(--green); color: #fff; font-size: 0.8rem; margin-top: 15px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+.review-panel { margin-bottom: 24px; }
+.session-notice { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 18px; padding: 12px 16px; border: 1px solid #dce6d4; background: #edf3e7; border-radius: 6px; font-size: 0.74rem; }
+.session-notice strong { color: #3b6145; font-weight: 600; }
+.session-notice span { color: #596e50; font-size: 0.7rem; }
+.active-decisions { background: #fff; border: 1px solid var(--line); padding: 18px; border-radius: 6px; margin-top: 12px; }
+.active-decisions h3 { font-size: 0.9rem; margin-bottom: 5px; }
+.active-decisions ul { padding: 0; margin: 12px 0 0; list-style: none; }
+.active-decisions li { display: flex; align-items: center; gap: 14px; padding: 12px 0; border-top: 1px solid var(--line); }
+.active-decisions li > div { flex: 1; min-width: 0; }
+.active-decisions strong { font-size: 0.75rem; font-weight: 550; overflow-wrap: anywhere; }
+.active-decisions li p { color: var(--muted); font-size: 0.72rem; margin-top: 5px; overflow-wrap: anywhere; }
+.secondary-button { background: #fff; border: 1px solid #cfdcc7; border-radius: 5px; padding: 9px 13px; color: #395b38; font-size: 0.75rem; }
+.primary-button:disabled { opacity: 0.5; cursor: not-allowed; }
+.review-actions { margin-top: 24px; padding: 20px; border: 1px solid #dce5d4; background: #f0f5eb; border-radius: 7px; }
+.review-actions > p { margin-top: 5px; }
+.action-fields { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 15px; }
+.action-fields > label { flex: 1 1 230px; min-width: 0; }
+.action-fields select { width: 100%; min-width: 0; max-width: 100%; }
+.reason-field { margin: 15px 0; }
+textarea { display: block; width: 100%; resize: vertical; min-height: 70px; border: 1px solid #cfdcc7; border-radius: 5px; padding: 10px; font: inherit; font-size: 0.8rem; color: #24352f; background: #fff; margin-top: 6px; }
+textarea:focus-visible { outline: 3px solid #538d74; outline-offset: 3px; }
+.review-actions .secondary-button { margin: 15px 0 0 10px; }
+.action-warning { border-left: 3px solid #b08c45; padding: 10px 13px; background: #faf2df; color: #70551f; font-size: 0.75rem; margin: 12px 0; }
+.action-preview { margin: 16px 0; padding: 15px; border: 1px solid #dfe7d9; border-radius: 5px; background: #fff; }
+.metric-effect + .metric-effect { border-top: 1px solid var(--line); padding-top: 14px; margin-top: 14px; }
+.metric-effect dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; margin: 10px 0; }
+.metric-effect dd { font-variant-numeric: tabular-nums; }
+.confirm-scope { display: flex; align-items: start; gap: 8px; color: #526b46; margin: 12px 0; font-size: 0.76rem; }
+.confirm-scope input { accent-color: var(--green); margin-top: 3px; }
+.session-history { margin-top: 12px; padding: 14px 18px; background: #fff; border: 1px solid var(--line); border-radius: 6px; }
+.session-history > summary { font-size: 0.75rem; color: var(--green); }
+.session-history > p { margin-top: 12px; }
+.session-history ol { padding: 0; margin: 10px 0 0; list-style: none; }
+.session-history li { border-top: 1px solid var(--line); padding: 12px 0; }
+.session-history li summary { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 7px; font-size: 0.75rem; }
+.session-history li summary > span { color: var(--muted); font-size: 0.67rem; }
+.session-history li p { font-size: 0.75rem; margin: 12px 0; overflow-wrap: anywhere; }
+summary:focus-visible { outline-offset: -3px; }
 @media (max-width: 1100px) {
   main { padding: 30px 28px; }
   .header-inner { padding: 0 28px; }
@@ -204,6 +242,10 @@ dd { margin: 5px 0 0; font-size: 0.76rem; overflow-wrap: anywhere; }
   .issue-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 700px) {
+  .active-decisions li { flex-wrap: wrap; }
+  .active-decisions li > div { flex-basis: 100%; }
+  .review-actions { padding: 14px; }
+  .metric-effect dl { grid-template-columns: 1fr; }
   main { padding: 26px 18px; }
   .header-inner { padding: 0 18px; height: 62px; gap: 15px; }
   .brand strong > span { display: none; }

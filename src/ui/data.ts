@@ -27,10 +27,10 @@ function calendar(value: unknown) {
 export function isDataset(value: unknown): value is Dataset {
   if (!object(value) || !['ready', 'invalid'].includes(String(value.status))
     || !['sourceRevision', 'ruleVersion', 'referenceVersion', 'detectedAt'].every((key) => text(value[key]))
-    || !timestamp(value.detectedAt) || !Array.isArray(value.records) || !Array.isArray(value.issues) || !Array.isArray(value.priceReferences)) return false;
+    || 'review' in value || !timestamp(value.detectedAt) || !Array.isArray(value.records) || !Array.isArray(value.issues) || !Array.isArray(value.priceReferences)) return false;
 
   const recordsValid = value.records.every((record: unknown) => {
-    if (!object(record) || !text(record.id) || !integer(record.sourceIndex) || !('original' in record)
+    if (!object(record) || 'review' in record || !text(record.id) || !integer(record.sourceIndex) || !('original' in record)
       || !calendar(record.calendar) || !nullableText(record.duplicateOf) || typeof record.identityResolved !== 'boolean'
       || !strings(record.issueIds) || !object(record.effective) || !object(record.eligibility)) return false;
     const effective = record.effective;

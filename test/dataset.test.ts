@@ -81,6 +81,7 @@ test('metrics match independently calculated totals and disclose partial latency
   assert.ok(Math.abs(metrics.totals.cost_usd! - 16_990.56) < 0.0000001);
   assert.deepEqual(metrics.coverage, {
     expectedObservations: 240, observations: 240, expectedDates: 30, datesWithData: 30,
+    includedCalendarDates: 30, excludedDates: 0, excludedEntries: 0, heldRecords: 0,
     sourceGaps: 0, suppressedDuplicates: 1, unresolvedRecords: 0,
     requestsObservations: 240, errorRateObservations: 240, costObservations: 240, latencyObservations: 238,
   });

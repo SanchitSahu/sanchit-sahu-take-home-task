@@ -1,6 +1,6 @@
 # Service usage dashboard
 
-An operations dashboard for reviewing daily service usage and data quality. The read-only dashboard includes summary metrics, coverage, service and weekday/weekend filters, daily error-rate and latency trends, and inspectable data-quality findings. Review actions are planned next.
+An operations dashboard for reviewing daily service usage and data quality. It includes summary metrics, coverage, service and weekday/weekend filters, daily trends, inspectable findings, and UI-only review actions. The API and original source remain read-only.
 
 ## Requirements
 
@@ -69,14 +69,19 @@ The server loads and calibrates one baseline on the first data request and reuse
 
 ## Data and review behavior
 
-### Read-only dashboard
+### Dashboard and session review
 
 - The overview shows requests, request-weighted error rate, spend, and metric coverage. Filters recalculate the view locally using the same metric functions as the API; they do not change reference prices or records.
 - Each service has daily error-rate and p95 sparklines. Expand a service to see exact dates, weekdays, weekends, measurements, and data-status labels. Each sparkline has its own scale; missing latency breaks the line rather than becoming zero. Search's October 21–30 deterioration remains visible in these observations.
 - Data-quality findings follow the service/day selection, with additional severity and review-status filters. Source-wide, undated, and unassigned findings stay inspectable. Expand a finding to see the observation date, detection time, applied correction, original/displayed values, metric impact, and detection evidence.
 - The pricing-reference section exposes service medians, reference populations, and the tolerance. References are dataset-wide even when the displayed metrics are filtered.
 - Loading, connection failure with retry, invalid source, empty measurements, and no-matching-finding states are handled explicitly. Unavailable measurements are labeled; valid zero values remain zero.
-- This checkpoint has no acknowledge, undo, or exclusion controls and sends no mutation requests. The API and source data remain unchanged. The tables and findings use native expandable controls and keyboard-focusable scroll regions; the layout adapts to narrower screens.
+- Expand a finding and choose an action to acknowledge the fix (or issue), undo/reapply a correction, exclude/restore a specific entry, or exclude/restore an entire date. Inapplicable choices are disabled with a reason. Exclusions require a note; date exclusion additionally requires confirmation that it covers all services and regions, including those hidden by filters.
+- Before applying an action, inspect its global before/after metric effect and, when filtered, its effect on the current selection. Undo restores the original displayed value and holds the entry out of every metric. Reapply removes only that undo hold; restoring an entry/date removes only that explicit exclusion. Other holds, missing fields, and exclusions remain.
+- Acknowledgement records awareness without changing eligibility. Undo/reapply clears the correction's acknowledgement and requires a fresh review. Findings remain inspectable when their contributions are excluded. Active exclusions and holds appear above the metrics and can be restored without losing the reason/history.
+- Exclusion counts are separate from source gaps and can overlap. The original period and expected observations remain visible; included calendar dates and contributing observations show the reduced coverage. Trends leave gaps for excluded or held observations rather than joining across them.
+- Session history records local operator, timestamp, reason, affected entries, before/after decisions, and global metrics. All decisions and history live only in React memory. Filters and same-source reprocessing preserve them; a page reload or a new page starts with the initial applied corrections, no acknowledgements, no exclusions, and no action history. A source or rule/reference version change starts a new session.
+- No review action makes a network mutation request or writes browser/server storage. The tables and findings use native expandable controls and keyboard-focusable scroll regions; the layout adapts to narrower screens.
 
 The original dataset remains unchanged. The agreed correction, reporting, and metric semantics are documented in [DATA_HANDLING.md](DATA_HANDLING.md).
 
@@ -86,4 +91,4 @@ During initial calibration only, provisional positive-cost candidates are checke
 
 Expected coverage is explicitly the eight service/region pairs over October 1–30, 2026, defined in `src/domain/types.ts`. Those dataset-specific expectations are separate from generic validation and reporting rules. Unknown services are not blindly lowercased or merged; ambiguous identity evidence stays unresolved. Price anomalies remain unchanged and are excluded from spend. Unknown regions, invalid requests, and zero requests prevent a cost comparison and are reported; independently valid non-cost metrics can still contribute. These dataset-derived prices are provisional consistency checks, not authoritative billing rules.
 
-The planned app is local and has one reviewer, recorded as **local operator**. Review decisions and their history will live only in UI memory. Reloading will restore the source-derived initial state. The API will remain read-only.
+The app is local and has one reviewer, recorded as **local operator**. Review decisions and their history live only in UI memory. Reloading restores the source-derived initial state. The API remains read-only.

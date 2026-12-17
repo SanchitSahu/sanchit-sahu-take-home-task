@@ -8,7 +8,8 @@ import { loadDataset } from '../server/data.ts';
 import { unavailableDataset } from '../src/domain/dataset.ts';
 import type { DashboardProps } from '../src/Dashboard.tsx';
 import { fetchDataset, isDataset } from '../src/ui/data.ts';
-import { dashboardModel, issuesForFilters, sparklineSegments } from '../src/ui/view-model.ts';
+import { dashboardModel, issuesForFilters, sparklineSegments, trendValues } from '../src/ui/view-model.ts';
+import { applyReviewAction, deriveReviewDataset, initialSession, type ReviewController } from '../src/review/session.ts';
 import { count, latency, money, rate } from '../src/ui/format.ts';
 
 const baseline = await loadDataset();
@@ -100,4 +101,38 @@ test('data loading accepts inspectable source errors and rejects malformed respo
   await assert.rejects(fetchDataset(controller.signal, malformed), /unexpected data response/);
   const networkError: typeof fetch = async () => { throw new Error('Network unavailable'); };
   await assert.rejects(fetchDataset(controller.signal, networkError), /Network unavailable/);
+});
+
+test('review dashboard renders action choices, active exclusions, current coverage, and session history', () => {
+  const issue = baseline.issues.find((entry) => entry.rule === 'negative-cost')!;
+  const session = applyReviewAction(baseline, initialSession(baseline), {
+    type: 'exclude-date', issueId: issue.id, date: '2026-10-09', reason: 'Unreliable collection day', at: '2026-12-17T14:00:00Z',
+  });
+  const view = deriveReviewDataset(baseline, session);
+  const review: ReviewController = { baseline, session, filters: {}, dispatch() {} };
+  const html = renderToStaticMarkup(createElement(Dashboard, { dataset: view, filters: {}, onFiltersChange() {}, review }));
+  for (const text of ['Local review', 'local operator', 'Unreliable collection day', 'Restore date', 'Undo fix',
+    'Acknowledge fix', 'Friday, 2026-10-09', 'all services and regions', 'Session history', 'Excluded']) {
+    assert.ok(html.includes(text), text);
+  }
+  assert.equal((html.match(/<time /g) ?? []).length, 232);
+  assert.equal((html.match(/class="issue"/g) ?? []).length, 6, 'Excluded findings remain inspectable');
+  assert.equal(isDataset(view), false, 'Network decoder accepts initial baselines rather than session overlays');
+});
+
+test('undone and acknowledged findings render their current state without making invalid fields valid', () => {
+  const issue = baseline.issues.find((entry) => entry.rule === 'negative-cost')!;
+  const session = applyReviewAction(baseline, initialSession(baseline), { type: 'undo', issueId: issue.id, reason: '', at: '2026-12-17T14:00:00Z' });
+  const view = deriveReviewDataset(baseline, session);
+  const review: ReviewController = { baseline, session, filters: { service: 'search' }, dispatch() {} };
+  const html = renderToStaticMarkup(createElement(Dashboard, { dataset: view, filters: review.filters, onFiltersChange() {}, review }));
+  assert.ok(html.includes('Fix undone'));
+  assert.ok(html.includes('Held after undo'));
+  assert.ok(html.includes('Reapply fix'));
+  assert.ok(html.includes('Reapply the fix before acknowledging it.'));
+  assert.equal((html.match(/<time /g) ?? []).length, 29);
+  const values = trendValues(dashboardModel(view, { service: 'search' }).metrics.daily, {}, 'errorRate');
+  assert.equal(values.length, 30);
+  assert.equal(values[8], null);
+  assert.equal(sparklineSegments(values).length, 2);
 });

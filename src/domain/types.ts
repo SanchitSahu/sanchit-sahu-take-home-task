@@ -48,6 +48,13 @@ export interface UsageRecord {
   identityResolved: boolean;
   eligibility: Eligibility;
   issueIds: string[];
+  review?: {
+    scopeService: string | null;
+    baselineContributor: boolean;
+    entryExcluded: boolean;
+    dateExcluded: boolean;
+    undoHold: boolean;
+  };
 }
 
 export interface Correction {
@@ -57,7 +64,7 @@ export interface Correction {
   before: unknown;
   after: unknown;
   reason: string;
-  state: 'applied';
+  state: 'applied' | 'undone';
 }
 
 export interface DataIssue {
@@ -74,7 +81,7 @@ export interface DataIssue {
   effectiveService: string | null;
   region: string | null;
   detectedAt: string;
-  reviewState: 'awaiting-acknowledgement' | 'unresolved' | 'informational';
+  reviewState: 'awaiting-acknowledgement' | 'unresolved' | 'informational' | 'acknowledged';
   correction: Correction | null;
   evidence: Record<string, unknown>;
   metricImpact: string;
@@ -101,6 +108,7 @@ export interface Dataset {
   records: UsageRecord[];
   issues: DataIssue[];
   priceReferences: PriceReference[];
+  review?: { excludedDates: string[]; excludedEntryIds: string[]; heldRecordIds: string[] };
 }
 
 export interface MetricFilters {

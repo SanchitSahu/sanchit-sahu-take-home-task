@@ -2,7 +2,7 @@ import { parseCalendarDay } from './calendar.ts';
 import { EXPECTED_DATES, SERVICES, type Dataset, type MetricFilters, type UsageRecord } from './types.ts';
 
 export function matchesFilters(record: UsageRecord, filters: MetricFilters) {
-  return (!filters.service || record.effective.service === filters.service)
+  return (!filters.service || (record.review?.scopeService ?? record.effective.service) === filters.service)
     && (filters.days === undefined || filters.days === 'all'
       || (record.calendar !== null && record.calendar.isWeekend === (filters.days === 'weekends')));
 }
@@ -23,7 +23,8 @@ export function calculateMetrics(dataset: Dataset, filters: MetricFilters = {}) 
   const expectedDates = EXPECTED_DATES.filter((date) => filters.days === undefined || filters.days === 'all'
     || parseCalendarDay(date)!.isWeekend === (filters.days === 'weekends'));
   const services = SERVICES.filter((entry) => !filters.service || entry.service === filters.service);
-  const daily = selected.filter((record) => record.calendar && !record.duplicateOf && record.identityResolved)
+  const daily = selected.filter((record) => record.calendar && !record.duplicateOf && record.identityResolved
+    && !record.review?.entryExcluded && !record.review?.dateExcluded && !record.review?.undoHold)
     .map((record) => ({
       recordId: record.id, ...record.calendar!, service: record.effective.service!, region: record.effective.region!,
       requests: record.eligibility.requests ? record.effective.requests : null,
@@ -50,10 +51,14 @@ export function calculateMetrics(dataset: Dataset, filters: MetricFilters = {}) 
       expectedObservations: expectedDates.length * services.length,
       observations: daily.length,
       expectedDates: expectedDates.length,
+      includedCalendarDates: expectedDates.filter((date) => !dataset.review?.excludedDates.includes(date)).length,
+      excludedDates: expectedDates.filter((date) => dataset.review?.excludedDates.includes(date)).length,
+      excludedEntries: selected.filter((record) => record.review?.entryExcluded).length,
+      heldRecords: selected.filter((record) => record.review?.undoHold).length,
       datesWithData: new Set(daily.map((row) => row.date)).size,
       sourceGaps,
       suppressedDuplicates: selected.filter((record) => record.duplicateOf).length,
-      unresolvedRecords: selected.filter((record) => !record.duplicateOf && !record.identityResolved).length,
+      unresolvedRecords: selected.filter((record) => !record.duplicateOf && (!record.identityResolved || record.review?.undoHold)).length,
       requestsObservations: requests.length,
       errorRateObservations: errors.length,
       costObservations: costs.length,
