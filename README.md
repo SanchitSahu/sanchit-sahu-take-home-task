@@ -53,6 +53,21 @@ npm run build
 
 Both commands run TypeScript checking before their tests or build. Tests exercise the HTTP server on temporary local ports and do not require a running application. Build output goes into the ignored `dist/` directory.
 
+The suite covers source validation and calibration, metric aggregation, HTTP contracts, review transitions, and server-rendered UI states. Integration tests fetch the real API through the browser's response decoder, apply local decisions, render filtered results, and fetch a fresh baseline to verify that the server never receives those decisions. They also cover invalid and empty sources. Browser layout, keyboard interaction, and actual page reload should be checked with the walkthrough below; component rendering tests do not drive browser events.
+
+## Review walkthrough
+
+Global counts below are shown under **All services, all days** in action previews or session history. The main overview always reflects the active filters.
+
+1. Start with all services and all days. Expect **44,817,354 requests**, **168,255 errors**, **0.38%** displayed error rate, and **$16,990.56** spend. Coverage is **240 / 240 observations**, with **238 / 240 p95 values** available.
+2. Select `search`. Expand the service row and inspect the increasing error rates and latency from October 21–30. Weekday filtering gives 22 daily rows; weekend filtering gives eight. Switch back to weekdays to inspect the October 9 cost finding.
+3. Expand **Cost sign corrected**. Compare the original **-$130.28** with the displayed **$130.28**, then choose **Undo fix** and apply it. Global coverage becomes **239** observations; the original value is displayed, but that entry is held out of every metric.
+4. On the same finding, exclude **Friday, 2026-10-09**, enter a reason, and confirm the all-service scope. Global coverage becomes **232** observations even when only search is selected. Restore the date: coverage returns to **239**, because the undo hold remains. Reapply the fix to return to **240**.
+5. Exclude the specific search entry with a reason, then restore it. Inspect the active-decision panel, before/after previews, and session history. Acknowledge a fix and confirm that its review status changes without changing metrics.
+6. Reload the page. The initial corrections are applied again, acknowledgements and exclusions are cleared, history is empty, and default coverage returns to **240** observations. A separately opened page starts independently.
+
+Also try keyboard navigation and a narrow browser window. Expand the missing-latency findings to check that unavailable p95 remains unavailable even after acknowledgement. Undoing duplicate suppression must not add a second contribution: the duplicate is held out while the retained valid copy continues to contribute.
+
 ## Read-only API
 
 | Route | Response |
@@ -92,3 +107,32 @@ During initial calibration only, provisional positive-cost candidates are checke
 Expected coverage is explicitly the eight service/region pairs over October 1–30, 2026, defined in `src/domain/types.ts`. Those dataset-specific expectations are separate from generic validation and reporting rules. Unknown services are not blindly lowercased or merged; ambiguous identity evidence stays unresolved. Price anomalies remain unchanged and are excluded from spend. Unknown regions, invalid requests, and zero requests prevent a cost comparison and are reported; independently valid non-cost metrics can still contribute. These dataset-derived prices are provisional consistency checks, not authoritative billing rules.
 
 The app is local and has one reviewer, recorded as **local operator**. Review decisions and their history live only in UI memory. Reloading restores the source-derived initial state. The API remains read-only.
+
+## Implementation choices
+
+React handles the filters and review state, TypeScript makes the shared data contracts explicit, and Vite provides UI builds and development updates. The small API uses Node's HTTP module; the project uses Node's built-in test runner and existing React/Vite tooling for render checks. No database, component library, chart package, or state-management package is required.
+
+| Location | Responsibility |
+| --- | --- |
+| `src/domain/` | Validation, calendar enrichment, pricing references, issue detection, and metric aggregation. |
+| `src/review/session.ts` | Pure session transitions, independent exclusions and holds, and before/after history. |
+| `src/App.tsx`, `src/Dashboard.tsx`, `src/ui/` | API loading, response validation, dashboard presentation, and review controls. |
+| `server/routes.ts`, `server/data.ts` | Central read-only route table and one cached source-derived baseline per server instance. |
+| `test/` | Domain, HTTP, review, render, and API-to-client integration checks. |
+
+## Assumptions and limits
+
+- This is a local, single-reviewer application. Decisions are intentionally temporary; there is no authentication, shared review state, or durable audit history.
+- Expected services, regions, and dates are explicit policy for the supplied file. Loading another dataset requires reviewing that policy and its rule/reference version, rather than assuming the existing expectations fit it.
+- Pricing and service-label corrections are inferred from this dataset. A consistent price is not proof of a valid bill, and negative amounts could represent legitimate credits in a different system. The accepted corrections and their evidence are recorded in [DATA_HANDLING.md](DATA_HANDLING.md).
+- The source is loaded once per server instance. Editing the JSON requires a server restart; filtering and review decisions do not trigger recalibration.
+- The dashboard provides daily trends rather than automatic diagnoses or alerts. Date-range filtering and text search are outside the implemented scope. Daily p95 values cannot be combined into a true period-wide p95.
+- Scripts use Node path APIs and platform-neutral npm commands. The project has not been validated across a full Node/operating-system compatibility matrix, including the minimum Node 24.0 release.
+
+## With more time
+
+Replace the inferred pricing and service-identity references with versioned, authoritative service and billing contracts. This would make decisions about credits and attribution rely on explicit business rules while preserving the current inspection and review workflow.
+
+## Coding-agent use
+
+Codex assisted with data analysis, planning, staged implementation, and regression tests. The owner reviewed each checkpoint and the dashboard's review actions. A key design decision was to keep lead decisions in UI memory so reload restores the initial source-derived view and the API remains read-only.

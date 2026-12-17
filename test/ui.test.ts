@@ -13,7 +13,8 @@ import { applyReviewAction, deriveReviewDataset, initialSession, type ReviewCont
 import { count, latency, money, rate } from '../src/ui/format.ts';
 
 const baseline = await loadDataset();
-const vite = await createServer({ configFile: false, plugins: [react()], appType: 'custom', server: { middlewareMode: true, watch: null } });
+// Server-rendered tests need transforms, not a shared WebSocket listener.
+const vite = await createServer({ configFile: false, plugins: [react()], appType: 'custom', server: { middlewareMode: true, watch: null, hmr: false, ws: false } });
 after(() => vite.close());
 const { Dashboard } = await vite.ssrLoadModule('/src/Dashboard.tsx') as { Dashboard: ComponentType<DashboardProps> };
 
