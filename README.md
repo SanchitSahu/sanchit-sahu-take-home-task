@@ -1,6 +1,6 @@
 # Service usage dashboard
 
-An operations dashboard for reviewing daily service usage and data quality. This checkpoint includes the runnable foundation, dataset interpretation, issue reporting, and metric APIs. The browser currently shows the API connection status; the read-only dashboard and UI review actions are planned next.
+An operations dashboard for reviewing daily service usage and data quality. The read-only dashboard includes summary metrics, coverage, service and weekday/weekend filters, daily error-rate and latency trends, and inspectable data-quality findings. Review actions are planned next.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ Start the application:
 npm start
 ```
 
-This command type-checks the project, builds the UI, and starts one Node process serving the page and API at **http://127.0.0.1:3000**. The page should report **API connected.** Stop the process with Ctrl+C. Restart it after making changes to rebuild the UI.
+This command type-checks the project, builds the UI, and starts one Node process serving the page and API at **http://127.0.0.1:3000**. Stop the process with Ctrl+C. Restart it after making changes to rebuild the UI.
 
 The Node server reads **PORT**, defaulting to **3000**. Set it to an available integer from 1 to 65535 before running either `npm start` or `npm run dev`. For example, in PowerShell:
 
@@ -68,6 +68,15 @@ All API routes are in `server/routes.ts`. HEAD requests are supported; mutation 
 The server loads and calibrates one baseline on the first data request and reuses it for that server instance. Restart the server after changing the source file. Filters do not alter the reference population or baseline. `GET /api/data` provides the full baseline for later UI-only decisions; no API mutation route exists. Only built UI assets are served as static files, not arbitrary repository or dataset paths.
 
 ## Data and review behavior
+
+### Read-only dashboard
+
+- The overview shows requests, request-weighted error rate, spend, and metric coverage. Filters recalculate the view locally using the same metric functions as the API; they do not change reference prices or records.
+- Each service has daily error-rate and p95 sparklines. Expand a service to see exact dates, weekdays, weekends, measurements, and data-status labels. Each sparkline has its own scale; missing latency breaks the line rather than becoming zero. Search's October 21–30 deterioration remains visible in these observations.
+- Data-quality findings follow the service/day selection, with additional severity and review-status filters. Source-wide, undated, and unassigned findings stay inspectable. Expand a finding to see the observation date, detection time, applied correction, original/displayed values, metric impact, and detection evidence.
+- The pricing-reference section exposes service medians, reference populations, and the tolerance. References are dataset-wide even when the displayed metrics are filtered.
+- Loading, connection failure with retry, invalid source, empty measurements, and no-matching-finding states are handled explicitly. Unavailable measurements are labeled; valid zero values remain zero.
+- This checkpoint has no acknowledge, undo, or exclusion controls and sends no mutation requests. The API and source data remain unchanged. The tables and findings use native expandable controls and keyboard-focusable scroll regions; the layout adapts to narrower screens.
 
 The original dataset remains unchanged. The agreed correction, reporting, and metric semantics are documented in [DATA_HANDLING.md](DATA_HANDLING.md).
 
